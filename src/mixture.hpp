@@ -118,50 +118,119 @@ struct Radial {
         return err;
     }
 };
+// Infer a missing localized weight by inverting the residual amplitude
+// under the coarser fit, then regress its squared distance on position.
+V residual_center(const Radial& model,const vector<Observation>& data,int top){
+    vector<pair<double,int>> errors;
+    for(int i=0;i<(int)data.size();i++)
+        errors.push_back({model.predict(data[i].x)-data[i].logamp,i});
+    sort(errors.rbegin(),errors.rend());
+    V sum,rhs;
+    Mat normal;
+    double total=0;
+    int k=0;
+    for(auto [err,i]:errors){
+        if(k>=top || err<=0) break;
+        V x=data[i].x;
+        double den=0;
+        for(int j=0;j<model.size;j++){
+            double sq=(x-model.center[j]).norm2()/n;
+            den+=exp(-model.alpha[j]*sq)/sqrt(max(1e-15,sq));
+        }
+        double logw=log(den*expm1(err)),lo=0,hi=12;
+        for(int it=0;it<50;it++){
+            double r=(lo+hi)*.5;
+            if(-12.5*r-.5*log(r)>logw)lo=r;else hi=r;
+        }
+        double value=(x.norm2()-n*lo)*.5;
+        total+=value; sum+=x; rhs+=x*value;
+        normal.rank1(x,x,1); k++;
+    }
+    if(k<=n) return uniform()*.006;
+    normal.rank1(sum,sum,-1./k);rhs-=sum*(total/k);
+    Eig e(normal);
+    V z=e.q.apply(rhs);
+    for(int i=0;i<n;i++)z[i]/=max(1e-12,e.val[i]+.005*e.val[n-1]);
+    return box(e.q.lift(z),1.75);
+}
+void probeCenters(const Radial& model,double err){
+    vector<Point> ps;
+    for(int i=0;i<model.size;i++) ps.push_back(query(50*model.center[i]));
+    sort(ps.begin(),ps.end());
+    for(Point p:ps){
+        if(trace) fprintf(stderr,"probe %.11g loss %.4g\n",p.f,err);
+        if(err<1e-6 && p.f<=best.f){
+            Frame full;
+            for(int j=0;j<n;j++)full.push_back(axis(j));
+            for(double h:{.001,1e-6,1e-9,1e-12})p=simplex(p,full,h,1e-15);
+        }
+        polish(p,5*n);
+    }
+}
+Radial dictionary(initializer_list<double> widths,double gain){
+    Radial model;
+    for(double width:widths){
+        model.center[model.size]=uniform()*.007;
+        model.alpha[model.size++]=.5*pow(50/width,2);
+    }
+    model.gain=gain;
+    return model;
+}
 void mixture(int budget){
-    auto data=measure(35*n,min(calls+budget/3,calls+9000*n));
-    if(int(data.size())<12*n) return;
-    // Fit a bank of bandwidths on the benchmark's scale.
+    auto data=measure(32*n,min(calls+budget/3,calls+9000*n));
+    if(int(data.size())<10*n) return;
+    // Fit bandwidths from coarse to fine. The only inputs to the model
+    // selection are the measured discontinuities and the residual norm.
     double bestloss=1e20;
     Radial good;
-    for(int rep=0;rep<7;rep++){
-        Radial model;
-        for(double width:{30.,60.,50.,40.,20.}){
-            model.center[model.size]=uniform()*.007;
-            model.alpha[model.size++]=.5*pow(50/width,2);
+    double peak=-1e30;int near=0;
+    for(auto& obs:data) peak=max(peak,obs.logamp);
+    for(auto& obs:data) near+=obs.logamp>peak-1e-4;
+    if(near>int(data.size()/6)){
+        for(int j=0;j<3;j++){
+            auto a=dictionary({20,10,10},peak);
+            double loss=a.fit(data,45);
+            if(trace)fprintf(stderr,"narrow %.5g\n",loss);
+            if(loss<bestloss){bestloss=loss;good=a;}
+            if(loss<1e-8)break;
         }
-        model.gain=5;
-        if(rep>=3){
+        probeCenters(good,bestloss);
+        return;
+    }
+    for(int j=0;j<3;j++){
+        auto a=dictionary({20,20,30,30,20},peak+.8);
+        double loss=a.fit(data,38);
+        if(trace)fprintf(stderr,"medium %.5g\n",loss);
+        if(loss<bestloss){bestloss=loss;good=a;}
+        if(loss<1e-7 || loss>.05)break;
+    }
+    if(bestloss<.001){probeCenters(good,bestloss);return;}
+    auto alt=good;
+    double preverr=bestloss;
+    bestloss=1e20;
+    for(int rep=0;rep<11;rep++){
+        auto model=dictionary({30,60,50,40,20},peak+1);
+        if(rep>=4){
             model=good;
-            shuffle(model.center+1,model.center+4,rng);
-            if(rep%2) model.center[4]=uniform()*.006;
+            if(rep%2)shuffle(model.center+1,model.center+4,rng);
+            if(rep%3!=0)model.center[4]=uniform()*.006;
+            if(rep%3==0)swap(model.center[1+rep%3],model.center[2+rep%2]);
         }
-        double loss=model.fit(data,75);
-        if(trace)fprintf(stderr,"fit %.9g gain %.7g\n",loss,model.gain);
+        double loss=model.fit(data,45);
         if(loss<bestloss){bestloss=loss;good=model;}
         if(loss<1e-5) break;
     }
-    for(int rep=0;rep<6;rep++){
+    for(int rep=0;rep<5;rep++){
         Radial model=good;
-        vector<pair<double,int>> residual;
         model.size=5;
-        for(int i=0;i<(int)data.size();i++)
-            residual.push_back({model.predict(data[i].x)-data[i].logamp,i});
-        sort(residual.rbegin(),residual.rend());
+        model.center[5]=residual_center(model,(data),n*(2+rep));
         model.alpha[5]=12.5;model.size=6;
-        model.center[5]={};
-        int top=2*n;
-        for(int i=0;i<top;i++) model.center[5]+=data[residual[i].second].x/top;
-        model.center[5]=unit(model.center[5])*sqrt(n)*(.45+.08*rep);
         if(rep>1)model.center[5]+=uniform()*.002;
-        double loss=model.fit(data,65);
+        double loss=model.fit(data,50);
         if(trace)fprintf(stderr,"fit2 %.8g %.7g\n",loss,model.gain);
         if(loss<bestloss){bestloss=loss;good=model;}
         if(loss<1e-10) break;
     }
-    for(int j=good.size-1;j>=0;j--){
-        Point p=query(50*good.center[j]);
-        if(trace)fprintf(stderr,"probe %d %.12g\n",j,p.f);
-        polish(p,5*n);
-    }
+    probeCenters(good,bestloss);
+    if(preverr<.02)probeCenters(alt,preverr);
 }

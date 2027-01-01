@@ -158,9 +158,9 @@ Point isotropic(Point p,double sigma,int gens){
         sigma=min(40.,sigma*exp(clamp(.24*(ratio-1.08),-.20,.20)));
         mean=next;
         p=min(p,query(mean));
-        if(gens>100 && (g==70 || g==155 || g==280 || g==450)){
+        if(gens>100 && (g==105 || g==205)){
             if(trace)fprintf(stderr,"scale %d %.5g %.12g\n",calls,sigma,p.f);
-            if(sigma<.5) p=min(p,symmetry(query(mean),5.));
+            if(sigma<.75) p=min(p,symmetry(query(mean),9.));
         }
         if(sigma<1e-11) break;
     }
@@ -195,6 +195,8 @@ void optimize(int budget){
         }
     }
     polish(query(uniform()*.65),12*n);
+    if(e.val[n-1]>0 && e.val[n-1]<8 && e.val[0]>-2)
+        for(int j=0;j<3;j++) polish(query(uniform()*.93),15*n);
     Point s=sweep(center,e.q,3.2,3);
     polish(s,3*n);
     logstage("coarse");
@@ -218,11 +220,15 @@ void optimize(int budget){
         refine(best,6*n);
         precise(best);
     }
+    if(band>=.00015){
+        Point z=sweep(center,Mat::I(),.55,4);
+        polish(z,2*n);
+    }
     if(band>=.001){
-        Point q=isotropic(best,18,130);
+        Point q=isotropic(best,18,220);
         refine(q,n);
     }
-    if(band>=.00015 && band<.05) mixture(budget);
+    if(band>=.00015) mixture(budget);
     explore(center,init,budget);
 }
 }
