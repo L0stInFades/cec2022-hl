@@ -171,8 +171,6 @@ Point isotropic(Point p,double sigma,int gens){
 #include "group.hpp"
 #include "refine.hpp"
 #include "rough.hpp"
-#include "ridge.hpp"
-#include "mixture.hpp"
 #include "explore.hpp"
 
 void optimize(int budget){
@@ -229,7 +227,6 @@ void optimize(int budget){
         Point q=isotropic(best,18,220);
         refine(q,n);
     }
-    if(band>=.00015) mixture(budget);
     explore(center,init,budget);
 }
 }
