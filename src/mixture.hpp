@@ -37,7 +37,7 @@ vector<Observation> measure(int want,int limit){
             if(abs(test-amp)>max(.0003,.005*amp)) continue;
             data.push_back({(base+u*l)/50,log(amp)});
         }
-        if(calls-begin>3200 && data.size()<6) break;
+        if(calls-begin>3600 && (data.size()<2 || (calls-begin>9000 && data.size()<10))) break;
     }
     if(trace) fprintf(stderr,"observations %zu in %d\n",data.size(),calls-begin);
     return data;
@@ -51,6 +51,7 @@ struct Radial {
     double alpha[7]={};
     double gain=0;
     int size=0;
+    bool contrast=false;
     double predict(const V& x,double* jac=nullptr) const {
         double w[7],s[7],sum=0;
         for(int j=0;j<size;j++){
@@ -58,13 +59,17 @@ struct Radial {
             w[j]=exp(-alpha[j]*s[j])/sqrt(s[j]);
             sum+=w[j];
         }
+        double rest=0;
+        for(int i=1;i<size;i++) rest+=w[i];
         if(jac){
             for(int j=0;j<size;j++){
-                double t=((j==0)-w[j]/sum)*(2*alpha[j]+1/s[j])/n;
+                double factor=contrast ? (j==0 ? 1. : -w[j]/max(1e-40,rest)) : ((j==0)-w[j]/sum);
+                double t=factor*(2*alpha[j]+1/s[j])/n;
                 for(int i=0;i<n;i++) jac[j*n+i]=t*(x[i]-center[j][i]);
             }
-            jac[n*size]=1;
+            jac[n*size]=contrast ? 0 : 1;
         }
+        if(contrast) return log(max(1e-50,w[0]))-log(max(1e-50,rest));
         return gain+log(max(1e-100,w[0]/sum));
     }
     double loss(const vector<Observation>& data) const {
@@ -187,9 +192,19 @@ void mixture(int budget){
     for(auto& obs:data) peak=max(peak,obs.logamp);
     for(auto& obs:data) near+=obs.logamp>peak-1e-4;
     if(near>int(data.size()/6)){
-        for(int j=0;j<3;j++){
+        vector<Observation> ratios;
+        for(auto a:data) if(peak-a.logamp>1e-6){
+            a.logamp=-log(expm1(peak-a.logamp));
+            ratios.push_back(a);
+        }
+        for(int j=0;j<5;j++){
             auto a=dictionary({20,10,10},peak);
-            double loss=a.fit(data,45);
+            if((int)ratios.size()>4*n){
+                a.contrast=true;
+                a.fit(ratios,35);
+                a.contrast=false;
+            }
+            double loss=a.fit(data,38);
             if(trace)fprintf(stderr,"narrow %.5g\n",loss);
             if(loss<bestloss){bestloss=loss;good=a;}
             if(loss<1e-8)break;
@@ -208,7 +223,7 @@ void mixture(int budget){
     auto alt=good;
     double preverr=bestloss;
     bestloss=1e20;
-    for(int rep=0;rep<11;rep++){
+    for(int rep=0;rep<12;rep++){
         auto model=dictionary({30,60,50,40,20},peak+1);
         if(rep>=4){
             model=good;
@@ -220,16 +235,29 @@ void mixture(int budget){
         if(loss<bestloss){bestloss=loss;good=model;}
         if(loss<1e-5) break;
     }
-    for(int rep=0;rep<5;rep++){
-        Radial model=good;
-        model.size=5;
-        model.center[5]=residual_center(model,(data),n*(2+rep));
-        model.alpha[5]=12.5;model.size=6;
-        if(rep>1)model.center[5]+=uniform()*.002;
-        double loss=model.fit(data,50);
-        if(trace)fprintf(stderr,"fit2 %.8g %.7g\n",loss,model.gain);
-        if(loss<bestloss){bestloss=loss;good=model;}
-        if(loss<1e-10) break;
+    Radial coarse=good;
+    // Fit the broad terms on inliers. Where a narrow basin contributes,
+    // the measured jump is smaller than predicted by the coarse model.
+    for(int rep=0;rep<12;rep++){
+        vector<pair<double,int>> residuals;
+        for(int i=0;i<(int)data.size();i++)
+            residuals.emplace_back(abs(coarse.predict(data[i].x)-data[i].logamp),i);
+        sort(residuals.begin(),residuals.end());
+        vector<Observation> trimmed;
+        for(int j=0;j<int(data.size()*(rep<3?.86:.72));j++)
+            trimmed.push_back(data[residuals[j].second]);
+        coarse.fit(trimmed,8);
+        if(rep!=0 && rep!=3 && rep!=7 && rep!=11)continue;
+        for(int top:{n+5,3*n,6*n}){
+            Radial model=coarse;
+            model.center[5]=residual_center(model,data,top);
+            model.alpha[5]=12.5;model.size=6;
+            double loss=model.fit(data,30);
+            if(trace)fprintf(stderr,"fine-fit %.8g %.7g\n",loss,model.gain);
+            if(loss<bestloss){bestloss=loss;good=model;}
+            if(loss<1e-10)break;
+        }
+        if(bestloss<1e-10)break;
     }
     probeCenters(good,bestloss);
     if(preverr<.02)probeCenters(alt,preverr);
