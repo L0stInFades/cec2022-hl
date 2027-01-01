@@ -4,6 +4,7 @@ struct Section {
     V origin,normal;
     Mat basis;
     double strength=0;
+    bool foundGap=false;
     bool locate(V x,V dir,double radius,V& answer,double minGap,double drift=0){
         double l=-radius,r=radius;
         auto f=[&](double t){return query(x+t*dir).f-drift*t;};
@@ -78,6 +79,7 @@ struct Section {
                 V p;
                 double drift=(line[i]-line[i-1]+line[i+2]-line[i+1])/(2*h);
                 if(!locate(x+u*(h*(i-83.5)),u,h*.5,p,abs(d4(i)-d4(i+1))*.05,drift))continue;
+                foundGap=true;
                 if(orient(p,u,strength)){
                     if(trace)fprintf(stderr,"plane %d %.7g %.6g\n",calls,origin.norm(),strength);
                     return true;
@@ -126,7 +128,11 @@ struct Section {
         double base=(ev.val[k]+ev.val[k+1])*.5;
         if(trace){fprintf(stderr,"curv %.5g:",base);for(int i=0;i<n-1;i++)fprintf(stderr," %.4g",ev.val[i]-base);fprintf(stderr,"\n");}
         // A nearly isotropic subspace is needed for the control axis.
-        if(base>=0 || ev.val[k+1]-ev.val[k]>1e-5*abs(base))return {};
+        double spread=ev.val[n-2]-ev.val[0];
+        if(spread<1e-10 || ev.val[k+1]-ev.val[k]>1e-5*spread)return {};
+        int features=0;
+        for(int i=0;i<n-1;i++)features+=abs(ev.val[i]-base)>1e-4*spread;
+        if(features<4)return {};
         vector<V> rays;
         V q=basis.lift(ev.q[k]);
         for(int j=0;j<n-1;j++){
@@ -156,10 +162,10 @@ Point survey(V u,V v){
 void searchSection(int budget){
     for(int round=0;round<3 && calls<.65*budget;round++){
         Section sec;
-        if(!sec.find(calls+3500))return;
+        if(!sec.find(calls+2600) && (!sec.foundGap || !sec.find(calls+10000)))return;
         auto grads=sec.directions(sec.origin);
         sort(grads.begin(),grads.end(),[](V x,V y){return x.norm2()>y.norm2();});
-        if(grads.empty() || grads[0].norm()*sqrt(n)<.12) return;
+        if(grads.empty() || grads[0].norm()*sqrt(n)<.10) return;
         for(int j=0;j<min(3,int(grads.size())) && calls<.7*budget;j++){
             Point p=survey(unit(grads[j]),sec.normal);
             if(trace)fprintf(stderr,"survey %d %d %.9g %.12g\n",j,calls,grads[j].norm(),p.f);

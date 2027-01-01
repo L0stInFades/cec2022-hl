@@ -115,6 +115,7 @@ Mat accurate(Point p,double h,const Mat& basis=Mat::I(),int m=n){
     for(int i=0;i<m;i++) H[i]=(4*h2[i]-H[i])/3;
     return H;
 }
+double discontinuity=0;
 Point scan(Point p,V u,double step,int keep,double radius=300){
     double l=-min(radius,ray(p.x,-1*u)),r=min(radius,ray(p.x,u));
     int k=max(2,int(ceil((r-l)/step)));
@@ -123,6 +124,16 @@ Point scan(Point p,V u,double step,int keep,double radius=300){
     vector<Point> sweep(k+1);
     vector<int> local;
     for(int j=0;j<=k;j++) sweep[j]=query(p.x+u*(l+j*step));
+    if(step<1.1){
+        auto d4=[&](int j){
+            return sweep[j-2].f-4*sweep[j-1].f+6*sweep[j].f-4*sweep[j+1].f+sweep[j+2].f;
+        };
+        for(int j=4;j+5<=k;j++){
+            double l=d4(j),r=d4(j+1);
+            if(l*r<0 && abs(l+r)<.25*abs(l-r))
+                discontinuity=max(discontinuity,abs(l-r)/(.002+abs(d4(j-2))+abs(d4(j+3))));
+        }
+    }
     for(int j=0;j<=k;j++)
         if((j==0 || sweep[j].f<=sweep[j-1].f) && (j==k || sweep[j].f<=sweep[j+1].f)) local.push_back(j);
     sort(local.begin(),local.end(),[&](int a,int b){return sweep[a]<sweep[b];});
@@ -221,7 +232,8 @@ void optimize(int budget){
         refine(best,6*n);
         precise(best);
     }
-    if(band>=.00015 && calls<budget*.5){
+    if(trace)fprintf(stderr,"jump score %.5g\n",discontinuity);
+    if(discontinuity>20 && calls<budget*.5){
         auto state=rng;
         auto dist=normal;
         searchSection(budget);
