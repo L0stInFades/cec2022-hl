@@ -123,23 +123,45 @@ void mixture(int budget){
     if(int(data.size())<12*n) return;
     // Fit a bank of bandwidths on the benchmark's scale.
     double bestloss=1e20;
-    for(int rep=0;rep<5;rep++){
+    Radial good;
+    for(int rep=0;rep<7;rep++){
         Radial model;
-        for(double width:{30.,60.,50.,40.,20.,10.}){
+        for(double width:{30.,60.,50.,40.,20.}){
             model.center[model.size]=uniform()*.007;
             model.alpha[model.size++]=.5*pow(50/width,2);
         }
         model.gain=5;
+        if(rep>=3){
+            model=good;
+            shuffle(model.center+1,model.center+4,rng);
+            if(rep%2) model.center[4]=uniform()*.006;
+        }
         double loss=model.fit(data,75);
         if(trace)fprintf(stderr,"fit %.9g gain %.7g\n",loss,model.gain);
-        if(loss<bestloss){
-            bestloss=loss;
-            for(int j=0;j<model.size;j++){
-                Point p=query(50*model.center[j]);
-                if(trace)fprintf(stderr,"probe %d %.12g\n",j,p.f);
-                if(p.f<best.f+1000) polish(p,5*n);
-            }
-        }
-        if(loss<1e-9) break;
+        if(loss<bestloss){bestloss=loss;good=model;}
+        if(loss<1e-5) break;
+    }
+    for(int rep=0;rep<6;rep++){
+        Radial model=good;
+        vector<pair<double,int>> residual;
+        model.size=5;
+        for(int i=0;i<(int)data.size();i++)
+            residual.push_back({model.predict(data[i].x)-data[i].logamp,i});
+        sort(residual.rbegin(),residual.rend());
+        model.alpha[5]=12.5;model.size=6;
+        model.center[5]={};
+        int top=2*n;
+        for(int i=0;i<top;i++) model.center[5]+=data[residual[i].second].x/top;
+        model.center[5]=unit(model.center[5])*sqrt(n)*(.45+.08*rep);
+        if(rep>1)model.center[5]+=uniform()*.002;
+        double loss=model.fit(data,65);
+        if(trace)fprintf(stderr,"fit2 %.8g %.7g\n",loss,model.gain);
+        if(loss<bestloss){bestloss=loss;good=model;}
+        if(loss<1e-10) break;
+    }
+    for(int j=good.size-1;j>=0;j--){
+        Point p=query(50*good.center[j]);
+        if(trace)fprintf(stderr,"probe %d %.12g\n",j,p.f);
+        polish(p,5*n);
     }
 }
