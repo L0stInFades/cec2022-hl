@@ -4,7 +4,6 @@ struct Section {
     V origin,normal;
     Mat basis;
     double strength=0;
-    bool foundGap=false;
     bool locate(V x,V dir,double radius,V& answer,double minGap,double drift=0){
         double l=-radius,r=radius;
         auto f=[&](double t){return query(x+t*dir).f-drift*t;};
@@ -57,10 +56,19 @@ struct Section {
         strength=exp(contrast(origin));
         return abs(strength/peak-1)<1e-6;
     }
-    bool find(int limit){
+    bool confirm(){
+        sort(cuts.begin(),cuts.end(),[](const Cut& a,const Cut& b){return a.score>b.score;});
+        for(int j=0;j<min(10,int(cuts.size()));j++){
+            auto& c=cuts[j];
+            V p;
+            if(locate(c.center,c.axis,c.radius,p,c.change,c.slope))return true;
+        }
+        return false;
+    }
+    bool find(int limit,bool wide=false){
         while(calls<limit){
             V u=unit(gauss());
-            V x=uniform()*.055;
+            V x=uniform()*(wide?.45:.055);
             double h=.85;
             vector<double> line;
             vector<pair<double,int>> peaks;
@@ -79,7 +87,6 @@ struct Section {
                 V p;
                 double drift=(line[i]-line[i-1]+line[i+2]-line[i+1])/(2*h);
                 if(!locate(x+u*(h*(i-83.5)),u,h*.5,p,abs(d4(i)-d4(i+1))*.05,drift))continue;
-                foundGap=true;
                 if(orient(p,u,strength)){
                     if(trace)fprintf(stderr,"plane %d %.7g %.6g\n",calls,origin.norm(),strength);
                     return true;
@@ -137,7 +144,7 @@ struct Section {
         V q=basis.lift(ev.q[k]);
         for(int j=0;j<n-1;j++){
             double e=ev.val[j]-base;
-            if(abs(e)<max(4e-12,8*(ev.val[k+1]-ev.val[k])))continue;
+            if(abs(e)<max(2e-12+1e-10/strength,8*(ev.val[k+1]-ev.val[k])))continue;
             V u=basis.lift(ev.q[j]);
             V grad=skew(x,u,q,2.5)/e;
             if(trace)fprintf(stderr,"anisotropy %d %.7g %.7g %.7g\n",j,e,grad.norm(),dot(grad,u));
@@ -160,20 +167,24 @@ Point survey(V u,V v){
     return p;
 }
 void searchSection(int budget){
-    for(int round=0;round<3 && calls<.65*budget;round++){
+    Section check;
+    if(!check.confirm() && discontinuity<8)return;
+    for(int round=0;round<4 && calls<.65*budget;round++){
         Section sec;
-        if(!sec.find(calls+2600) && (!sec.foundGap || !sec.find(calls+10000)))return;
+        if(!sec.find(calls+3400) && !sec.find(calls+8000,true))return;
         auto grads=sec.directions(sec.origin);
         sort(grads.begin(),grads.end(),[](V x,V y){return x.norm2()>y.norm2();});
-        if(grads.empty() || grads[0].norm()*sqrt(n)<.10) return;
+        if(grads.empty() || grads[0].norm()*sqrt(n)<.085) return;
         for(int j=0;j<min(3,int(grads.size())) && calls<.7*budget;j++){
+            Point prev=best;
             Point p=survey(unit(grads[j]),sec.normal);
             if(trace)fprintf(stderr,"survey %d %d %.9g %.12g\n",j,calls,grads[j].norm(),p.f);
             p=min(p,refine(p,8*n));
             if(trace)fprintf(stderr,"descend %d %.12g\n",calls,p.f);
-            if(j==0 || p.f<best.f+1e-3)p=balance(p);
+            if(best<prev || p.f<best.f+1e-6)p=balance(best);
+            else if(j==0 || p.f<prev.f+.05*abs(prev.f))p=balance(p);
             if(trace)fprintf(stderr,"settled %d %.15g\n",calls,p.f);
         }
-        if(grads[0].norm()*sqrt(n)<.19)return;
+        if(grads[0].norm()*sqrt(n)<.12)return;
     }
 }

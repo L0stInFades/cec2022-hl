@@ -115,6 +115,11 @@ Mat accurate(Point p,double h,const Mat& basis=Mat::I(),int m=n){
     for(int i=0;i<m;i++) H[i]=(4*h2[i]-H[i])/3;
     return H;
 }
+struct Cut {
+    V center,axis;
+    double radius,change,slope,score;
+};
+vector<Cut> cuts;
 double discontinuity=0;
 Point scan(Point p,V u,double step,int keep,double radius=300){
     double l=-min(radius,ray(p.x,-1*u)),r=min(radius,ray(p.x,u));
@@ -124,14 +129,19 @@ Point scan(Point p,V u,double step,int keep,double radius=300){
     vector<Point> sweep(k+1);
     vector<int> local;
     for(int j=0;j<=k;j++) sweep[j]=query(p.x+u*(l+j*step));
-    if(step<1.1){
+    if(step<1.1 && calls<50000){
         auto d4=[&](int j){
             return sweep[j-2].f-4*sweep[j-1].f+6*sweep[j].f-4*sweep[j+1].f+sweep[j+2].f;
         };
         for(int j=4;j+5<=k;j++){
             double l=d4(j),r=d4(j+1);
-            if(l*r<0 && abs(l+r)<.25*abs(l-r))
-                discontinuity=max(discontinuity,abs(l-r)/(.002+abs(d4(j-2))+abs(d4(j+3))));
+            if(l*r>=0 || abs(l+r)>=.25*abs(l-r))continue;
+            double score=abs(l-r)/(.002+abs(d4(j-2))+abs(d4(j+3)));
+            discontinuity=max(discontinuity,score);
+            if(score>1.5){
+                double drift=(sweep[j].f-sweep[j-1].f+sweep[j+2].f-sweep[j+1].f)/(2*step);
+                cuts.push_back({(sweep[j].x+sweep[j+1].x)*.5,u,step*.5,abs(l-r)*.04,drift,score});
+            }
         }
     }
     for(int j=0;j<=k;j++)
@@ -233,7 +243,7 @@ void optimize(int budget){
         precise(best);
     }
     if(trace)fprintf(stderr,"jump score %.5g\n",discontinuity);
-    if(discontinuity>20 && calls<budget*.5){
+    if(!cuts.empty() && calls<budget*.5){
         auto state=rng;
         auto dist=normal;
         searchSection(budget);

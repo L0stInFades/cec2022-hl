@@ -7,7 +7,7 @@ Point balance(Point p){
     for(int rep=0;rep<3;rep++){
         p=brent(p,normal,-1,1,0,3e-16);
         V g=gradient(query(p.x+1e-6*normal),2e-8)-gradient(query(p.x-1e-6*normal),2e-8);
-        if(g.norm()<1e-5)break;
+        if(g.norm()<.01)return p;
         normal=unit(g);
     }
     Point top=p;
