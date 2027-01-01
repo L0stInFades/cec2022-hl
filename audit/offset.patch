@@ -1,0 +1,62 @@
+diff --git a/src/section.hpp b/src/section.hpp
+index aae7d0d..bf53d8d 100644
+--- a/src/section.hpp
++++ b/src/section.hpp
+@@ -149,3 +149,3 @@ struct Section {
+ // Actual function values decide which neighborhoods to improve.
+-Point survey(V u,V v){
++Point survey(V u,V v,V origin){
+     Point p;
+@@ -153,3 +153,3 @@ Point survey(V u,V v){
+         for(int j=-23;j<=23;j++){
+-            V x=t*u+7.*j*v;
++            V x=origin+t*u+7.*j*v;
+             if(x.inf()<99.8)p=min(p,query(x));
+@@ -160,3 +160,7 @@ Point survey(V u,V v){
+ bool sectionPasses(int budget,bool quick){
+-    for(int round=0;round<4 && calls<.65*budget;round++){
++    // A weak contrast on one section need not persist on others.
++    // Repeated planes can still expose a different direction when we
++    // change the observation point within the tangent space.
++    vector<pair<V,V>> seen;
++    for(int round=0;round<10 && calls<.65*budget;round++){
+         Section sec;
+@@ -166,11 +170,28 @@ bool sectionPasses(int budget,bool quick){
+         }
+-        auto grads=sec.directions(sec.origin);
++        bool duplicate=false;
++        for(auto& [direction,position]:seen){
++            if(abs(dot(direction,sec.normal))>1.-1e-9 &&
++               (position-sec.origin).norm()<1e-5)duplicate=true;
++        }
++        V offset;
++        if(duplicate || round>=3){
++            V a=gauss();
++            offset=unit(a-dot(a,sec.normal)*sec.normal)*(17*sqrt(n));
++            if((sec.origin+offset).inf()>85)offset*=-.7;
++            if((sec.origin+offset).inf()>85)continue;
++        }
++        if(!duplicate)seen.emplace_back(sec.normal,sec.origin);
++        auto grads=sec.directions(sec.origin+offset);
+         sort(grads.begin(),grads.end(),[](V x,V y){return x.norm2()>y.norm2();});
+-        if(grads.empty())return true;
+-        // A section far from the origin can miss a low-amplitude mode.
+-        // Give the independent late probe a chance on a different section.
+-        if(grads[0].norm()*sqrt(n)<.085)return !quick;
++        if(grads.empty()){
++            if(round==0)return true;
++            continue;
++        }
++        if(grads[0].norm()*sqrt(n)<.085){
++            if(quick)return false;
++            continue;
++        }
+         for(int j=0;j<min(3,int(grads.size())) && calls<.7*budget;j++){
+             Point prev=best;
+-            Point p=survey(unit(grads[j]),sec.normal);
++            Point p=survey(unit(grads[j]),sec.normal,offset);
+             if(trace)fprintf(stderr,"survey %d %d %.9g %.12g\n",j,calls,grads[j].norm(),p.f);
+@@ -183,3 +204,2 @@ bool sectionPasses(int budget,bool quick){
+         if(quick)return false;
+-        if(grads[0].norm()*sqrt(n)<.12 && round>0)return true;
+     }
