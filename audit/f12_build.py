@@ -37,8 +37,8 @@ def build(name):
             s=edit(s,'else if(j==0 || p.f<prev.f+.05*abs(prev.f))p=balance(p);','')
         (folder/'hl.cpp').write_text(main)
         (folder/'section.hpp').write_text(s)
-        sp.run(CXX+['-c',folder/'hl.cpp','-o','build/f12/prev.o'],check=True)
-        sp.run(['/usr/bin/g++','build/judge.o','build/f12/prev.o','-o',out],check=True)
+        sp.run(CXX+['-c',folder/'hl.cpp','-o',folder/'solver.o'],check=True)
+        sp.run(['/usr/bin/g++','build/judge.o',folder/'solver.o','-o',out],check=True)
     else:
         # The frozen optimizer object sees only evaluate(x) in these tests.
         start=cec.index('void cf07 (double *x')
