@@ -158,18 +158,29 @@ Point survey(V u,V v){
     return p;
 }
 bool sectionPasses(int budget,bool quick){
-    for(int round=0;round<4 && calls<.65*budget;round++){
+    // A weak contrast on one section need not persist on others.
+    // Spend the remaining probe budget on distinct measured planes.
+    vector<pair<V,V>> seen;
+    for(int round=0;round<10 && calls<.65*budget;round++){
         Section sec;
         if(!sec.find(calls+(quick && !round ? 420:3500))){
             if(quick && !round)return false;
             if(!sec.find(calls+8500,true))return false;
         }
+        bool duplicate=false;
+        for(auto& [direction,position]:seen){
+            if(abs(dot(direction,sec.normal))>1.-1e-9 &&
+               (position-sec.origin).norm()<1e-5)duplicate=true;
+        }
+        if(duplicate)continue;
+        seen.emplace_back(sec.normal,sec.origin);
         auto grads=sec.directions(sec.origin);
         sort(grads.begin(),grads.end(),[](V x,V y){return x.norm2()>y.norm2();});
         if(grads.empty())return true;
-        // A section far from the origin can miss a low-amplitude mode.
-        // Give the independent late probe a chance on a different section.
-        if(grads[0].norm()*sqrt(n)<.085)return !quick;
+        if(grads[0].norm()*sqrt(n)<.085){
+            if(quick)return false;
+            continue;
+        }
         for(int j=0;j<min(3,int(grads.size())) && calls<.7*budget;j++){
             Point prev=best;
             Point p=survey(unit(grads[j]),sec.normal);
@@ -181,7 +192,6 @@ bool sectionPasses(int budget,bool quick){
             if(trace)fprintf(stderr,"settled %d %.15g\n",calls,p.f);
         }
         if(quick)return false;
-        if(grads[0].norm()*sqrt(n)<.12 && round>0)return true;
     }
     return true;
 }
