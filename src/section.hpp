@@ -147,11 +147,11 @@ struct Section {
 
 // Inspect the plane spanned by a candidate direction and the normal.
 // Actual function values decide which neighborhoods to improve.
-Point survey(V u,V v){
+Point survey(V u,V v,V origin){
     Point p;
     for(double t=0;t<=100*sqrt(n);t+=7.){
         for(int j=-23;j<=23;j++){
-            V x=t*u+7.*j*v;
+            V x=origin+t*u+7.*j*v;
             if(x.inf()<99.8)p=min(p,query(x));
         }
     }
@@ -159,7 +159,8 @@ Point survey(V u,V v){
 }
 bool sectionPasses(int budget,bool quick){
     // A weak contrast on one section need not persist on others.
-    // Spend the remaining probe budget on distinct measured planes.
+    // Repeated planes can still expose a different direction when we
+    // change the observation point within the tangent space.
     vector<pair<V,V>> seen;
     for(int round=0;round<10 && calls<.65*budget;round++){
         Section sec;
@@ -172,18 +173,27 @@ bool sectionPasses(int budget,bool quick){
             if(abs(dot(direction,sec.normal))>1.-1e-9 &&
                (position-sec.origin).norm()<1e-5)duplicate=true;
         }
-        if(duplicate)continue;
-        seen.emplace_back(sec.normal,sec.origin);
-        auto grads=sec.directions(sec.origin);
+        V offset;
+        if(duplicate || round>=3){
+            V a=gauss();
+            offset=unit(a-dot(a,sec.normal)*sec.normal)*(17*sqrt(n));
+            if((sec.origin+offset).inf()>85)offset*=-.7;
+            if((sec.origin+offset).inf()>85)continue;
+        }
+        if(!duplicate)seen.emplace_back(sec.normal,sec.origin);
+        auto grads=sec.directions(sec.origin+offset);
         sort(grads.begin(),grads.end(),[](V x,V y){return x.norm2()>y.norm2();});
-        if(grads.empty())return true;
+        if(grads.empty()){
+            if(round==0)return true;
+            continue;
+        }
         if(grads[0].norm()*sqrt(n)<.085){
             if(quick)return false;
             continue;
         }
         for(int j=0;j<min(3,int(grads.size())) && calls<.7*budget;j++){
             Point prev=best;
-            Point p=survey(unit(grads[j]),sec.normal);
+            Point p=survey(unit(grads[j]),sec.normal,offset);
             if(trace)fprintf(stderr,"survey %d %d %.9g %.12g\n",j,calls,grads[j].norm(),p.f);
             p=min(p,refine(p,8*n));
             if(trace)fprintf(stderr,"descend %d %.12g\n",calls,p.f);
