@@ -1,0 +1,11 @@
+dense_runs 1000
+matrices_including_unused 10000
+max_abs_QtQ_error 4.5688279548539157e-16
+min_abs_Q_entry 2.2608390186632983e-07
+max_abs_shift 79.999503053463599
+max_anchor_error 0
+active_axes_F1_F8 0
+max_F3_reconstruction_error 0
+extra F12 1000 exact replays
+official F12 60 exact replays
+holdout F12 60 exact replays

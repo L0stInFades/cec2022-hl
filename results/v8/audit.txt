@@ -1,0 +1,13 @@
+fresh_distinct_instances 720 overlap_with_v6 0
+overlap_with_v7 0
+removed_model_symbols 0
+official_exact_matches 2472
+official_anchors 24
+dense_runs 720
+matrices_including_unused 2880
+max_abs_QtQ_error 3.6765295668983455e-16
+min_abs_Q_entry 2.8907643491442471e-07
+max_abs_shift 79.999635528692409
+max_anchor_error 0
+active_axes_F1_F8 7200
+max_F3_reconstruction_error 5.6787907709576757e-14

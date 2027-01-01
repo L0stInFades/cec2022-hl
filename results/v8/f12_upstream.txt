@@ -1,0 +1,7 @@
+Exact query matches 20495509 in 1120 runs
+official 10 30 hits, median and max coordinate error 3.2887825796024117e-10 3.43234773936274e-10
+official 20 30 hits, median and max coordinate error 1.2112977287870308e-10 1.6261481050605653e-10
+holdout 10 30 hits, median and max coordinate error 6.301803523456329e-11 5.963016747045913e-10
+holdout 20 30 hits, median and max coordinate error 5.785061318874796e-11 4.08448386224336e-10
+extra 10 499 hits, median and max coordinate error 5.897504706808832e-11 1.733674981352351e-09
+extra 20 500 hits, median and max coordinate error 4.245603868469061e-11 6.60737242696996e-10

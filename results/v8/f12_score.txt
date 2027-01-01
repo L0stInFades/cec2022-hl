@@ -1,0 +1,22 @@
+Validated unique instances 720 1000 overlap with 3368 earlier instances 0
+Historical archive 0 hits in 780 runs
+Historical best ('SPHH_Ensemble', 10, 30, 0, 0.14549706, 147.206364812, 427.92945278700006)
+Historical best ('SPHH_Ensemble', 20, 30, 0, 95.20427353115, 1482.04669718975, 2037.5931865145)
+official v8 hits 60 / 60 median hit FE 9463.0 44727.0
+official ide hits 0 / 60 median hit FE - -
+official v7 hits 0 / 60 median hit FE - -
+holdout v8 hits 60 / 60 median hit FE 8884.0 20648.0
+holdout ide hits 0 / 60 median hit FE - -
+holdout v7 hits 0 / 60 median hit FE - -
+holdout random_plane hits 0 / 60 median hit FE - -
+holdout no_balance hits 0 / 60 median hit FE - -
+extra v8 hits 999 / 1000 median hit FE 8986 20787.5
+radii v8 hits 59 / 60 median hit FE 9013 20779.5
+radii v7 hits 0 / 60 median hit FE - -
+laplace v8 hits 55 / 60 median hit FE 9106 20480.5
+laplace v7 hits 0 / 60 median hit FE - -
+ellipsoid v8 hits 0 / 60 median hit FE - -
+ellipsoid v7 hits 0 / 60 median hit FE - -
+decoy v8 hits 0 / 60 median hit FE - -
+decoy v7 hits 0 / 60 median hit FE - -
+Extra miss 10 59 187.93387347803082 200000 6048335387409060779 3006249126
