@@ -151,13 +151,15 @@ Point isotropic(Point p,double sigma,int gens){
         for(int j=0;j<mu;j++){next+=trials[j].x;p=min(p,trials[j]);}
         next=next/mu;
         double ratio=(next-mean).norm()/sigma;
-        sigma=min(40.,sigma*exp(clamp(.27*(ratio-1.28),-.28,.24)));
+        sigma=min(40.,sigma*exp(clamp(.27*(ratio-1.21),-.28,.24)));
         mean=next;
         p=min(p,query(mean));
         if(sigma<1e-11) break;
     }
     return p;
 }
+
+#include "sphere.hpp"
 
 void optimize(int budget){
     vector<Point> init(2*n);
@@ -166,10 +168,18 @@ void optimize(int budget){
     V mean;for(int i=0;i<n;i++) mean+=init[i].x/n;
     Point center=query(mean);
     logstage("initialize");
-    Point local=polish(center,5*n);
+    Point local=polish(center,12*n);
     logstage("local");
     Eig e(accurate(center,.025));
     if(trace){for(int i=0;i<n;i++) fprintf(stderr," %.5g",e.val[i]);fprintf(stderr,"\n");}
+    int m=n;
+    while(m>1 && e.val[m-1]>1e4*max(1.,abs(e.val[0]))) --m;
+    if(m<n && e.val[m-1]*1000<e.val[n-1]){
+        for(int i=0;i<9;i++){
+            stiff(i?best:local,m);
+            logstage("low-rank");
+        }
+    }
     Point s=sweep(center,e.q,3.2,3);
     polish(s,3*n);
     logstage("coarse");
@@ -178,7 +188,7 @@ void optimize(int budget){
     logstage("fine");
     for(int round=0;calls<budget;round++){
         Point start=round%2==0?best:init[round%init.size()];
-        Point p=isotropic(start,20,170);
+        Point p=isotropic(start,22,520);
         logstage("rank");
         polish(p,6*n);
         logstage("polish");
