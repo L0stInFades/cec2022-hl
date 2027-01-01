@@ -141,7 +141,7 @@ Point sweep(Point p,const Mat& basis,double step,int keep,int m=n){
 
 // Isotropic rank-based evolution strategy. No fixed coordinate crossover.
 Point isotropic(Point p,double sigma,int gens){
-    int lambda=3*n,mu=lambda/4;
+    int lambda=6*n,mu=lambda/4;
     vector<Point> trials(lambda);
     V mean=p.x,path;
     for(int g=0;g<gens;g++){
@@ -150,10 +150,10 @@ Point isotropic(Point p,double sigma,int gens){
         V next;
         for(int j=0;j<mu;j++){next+=trials[j].x;p=min(p,trials[j]);}
         next=next/mu;
-        double c=.32;
+        double c=.28;
         path=(1-c)*path+sqrt(c*(2-c)*mu)*(next-mean)/sigma;
         double ratio=path.norm()/sqrt(n-.5);
-        sigma=min(40.,sigma*exp(clamp(.36*(ratio-1.08),-.25,.24)));
+        sigma=min(40.,sigma*exp(clamp(.24*(ratio-1.08),-.20,.20)));
         mean=next;
         p=min(p,query(mean));
         if(sigma<1e-11) break;
@@ -164,6 +164,7 @@ Point isotropic(Point p,double sigma,int gens){
 #include "sphere.hpp"
 #include "group.hpp"
 #include "rough.hpp"
+#include "mixture.hpp"
 #include "explore.hpp"
 
 void optimize(int budget){
@@ -193,6 +194,7 @@ void optimize(int budget){
     s=sweep(s,e.q,1.05,2);
     polish(s,3*n);
     logstage("fine");
+    if(getenv("FIT_ONLY")) mixture(budget);
     explore(center,init,budget);
 }
 }
