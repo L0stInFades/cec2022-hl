@@ -1,0 +1,8 @@
+Reproduced all 26 original subtotals including the MATLAB ID collision
+Co-PPSO published and collision-free (38092.5, 34195.5) [44207.5, 49588.5]
+(1, 'HL-v7', '', '', 122604.0, 129972.0, 252576.0, '', '', '', '')
+(2, 'EA4eigN100_10', 186378.5, 186378.5, 94415.0, 95402.5, 189817.5, 18161.0, 21, 0, 3)
+(3, 'NL-SHADE-LBC', 181915.5, 181915.5, 96535.5, 87380.0, 183915.5, 19600.0, 23, 1, 0)
+Against original winner (2, 'EA4eigN100_10', 186378.5, 186378.5, 94415.0, 95402.5, 189817.5, 18161.0, 21, 0, 3)
+official {'W': 19067, 'T': 710, 'L': 1823, 'taskW': 22, 'taskT': 0, 'taskL': 2, 'hl_hit': 540, 'hl_fe': 134993912, 'ide_hit': 271, 'ide_fe': 316661958} score_rate 0.8991666666666667
+holdout {'W': 649, 'T': 31, 'L': 40, 'taskW': 23, 'taskT': 0, 'taskL': 1, 'hl_hit': 511, 'hl_fe': 160346638, 'ide_hit': 213, 'ide_fe': 333984644} score_rate 0.9229166666666667
