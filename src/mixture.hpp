@@ -238,6 +238,20 @@ void mixture(int budget){
         if(loss<bestloss){bestloss=loss;good=model;}
         if(loss<1e-5) break;
     }
+    // Assignment of the broad terms is ambiguous. Repair a local fit by
+    // matching pairs of inferred sites to alternative bandwidths.
+    for(int pass=0;pass<3 && bestloss>.0001;pass++){
+        double before=bestloss;
+        auto source=good;
+        for(int i=1;i<4;i++) for(int j=i+1;j<5;j++){
+            auto model=source;
+            swap(model.center[i],model.center[j]);
+            double loss=model.fit(data,35);
+            if(loss<bestloss){bestloss=loss;good=model;}
+        }
+        if(trace)fprintf(stderr,"reassign %.8g -> %.8g\n",before,bestloss);
+        if(bestloss>.99*before)break;
+    }
     Radial coarse=good;
     vector<pair<double,Radial>> hypotheses;
     // Fit the broad terms on inliers. Where a narrow basin contributes,
