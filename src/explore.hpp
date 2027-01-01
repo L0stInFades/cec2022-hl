@@ -13,7 +13,7 @@ Point chordSearch(Point p,const Mat& B,double spacing){
 
 void explore(Point center,const vector<Point>& init,int budget){
     Mat coord=Mat::I();
-    int start=calls;
+    int prev=calls;
     // Test nonlocal moves on a fresh start even if a previous local optimum
     // is better. This avoids collapsing all restarts into its basin.
     for(int j=0;j<2;j++){
@@ -51,7 +51,10 @@ void explore(Point center,const vector<Point>& init,int budget){
             for(int j=0;j<6;j++) polish(query(uniform()*.9),5*n);
         }
         logstage("rescan");
+        if(calls-prev>budget/6){
+            refine(best,5*n); precise(best); prev=calls;
+        }
         cycle++;
     }
-    (void)start;
+
 }

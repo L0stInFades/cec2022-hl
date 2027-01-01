@@ -163,6 +163,7 @@ Point isotropic(Point p,double sigma,int gens){
 
 #include "sphere.hpp"
 #include "group.hpp"
+#include "refine.hpp"
 #include "rough.hpp"
 #include "mixture.hpp"
 #include "explore.hpp"
@@ -194,7 +195,24 @@ void optimize(int budget){
     s=sweep(s,e.q,1.05,2);
     polish(s,3*n);
     logstage("fine");
-    if(getenv("FIT_ONLY")) mixture(budget);
+    // Characterize the landscape by the ratio of long- and short-range
+    // curvature variation, using random directions away from the incumbent.
+    double rapid=0,slow=0;
+    for(int j=0;j<n;j++){
+        V u=unit(gauss());
+        auto diff=[&](double t){return query(center.x+u*t).f+query(center.x-u*t).f-2*center.f;};
+        double z=diff(.25);
+        rapid+=abs(diff(.5)-4*z);
+        slow+=abs(z);
+    }
+    double band=rapid/max(slow,1e-15);
+    if(trace)fprintf(stderr,"band %.9g\n",band);
+    if(band<.00015){
+        for(int j=0;j<3;j++)polish(query(uniform()*.8),12*n);
+        refine(best,6*n);
+        precise(best);
+    }
+    if(band>=.00015) mixture(budget);
     explore(center,init,budget);
 }
 }
