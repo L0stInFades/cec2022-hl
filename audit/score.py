@@ -7,7 +7,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 sys.path.insert(0,'scripts')
 from run import seeds
 
-version='v7' if '--v7' in sys.argv else 'v6'
+version='v8' if '--v8' in sys.argv else ('v7' if '--v7' in sys.argv else 'v6')
 root=Path('results')/(version if version!='v6' else '')
 tasks=list(itertools.product((10,20),range(1,13)))
 champ='EA4eigN100_10'

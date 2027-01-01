@@ -4,7 +4,7 @@ import random, subprocess as sp, os, sys
 sys.path.insert(0,'scripts')
 from run import seeds,cwd
 def run(command,**kw):return sp.check_output(command,text=True,**kw)
-version='v7' if '--v7' in sys.argv else 'v6'
+version='v8' if '--v8' in sys.argv else ('v7' if '--v7' in sys.argv else 'v6')
 root=Path('results')/(version if version!='v6' else '')
 assert not run(['git','diff',f'hl-{version}-freeze','--','src','Makefile','scripts/run.py','scripts/prepare.py'])
 flags=['/usr/bin/g++','-std=c++20','-O2','-march=native','-ffp-contract=off','-fno-math-errno','-Isrc','-Ibuild','-Wno-unused-result','-Wno-return-type']
@@ -29,13 +29,18 @@ for d in (10,20):
         b=list(map(float,obs.split()))
         assert len(a)==103 and abs(b[0])<1e-8 and a==b[3:], (d,f)
         count+=len(a)
-if version=='v7':
+if version in ('v7','v8'):
     old=Path('results/holdout.key').read_text().strip()
     assert old!=key and len(bytes.fromhex(key))==16
     fresh={int(row.split()[-1]) for row in samples}
     previous={seeds(d,f,r,'holdout',old)[1] for d in (10,20) for f in range(1,13) for r in range(1,31)}
     assert len(fresh)==720 and fresh.isdisjoint(previous)
     print('fresh_distinct_instances',len(fresh),'overlap_with_v6',len(fresh & previous))
+    if version=='v8':
+        oldkey=Path('results/v7/holdout.key').read_text().strip()
+        prev={seeds(d,f,r,'holdout',oldkey)[1] for d in (10,20) for f in range(1,13) for r in range(1,31)}
+        assert oldkey!=key and fresh.isdisjoint(prev)
+        print('overlap_with_v7',len(fresh & prev))
     assert all(not Path('src',name).exists() for name in ['mixture.hpp','ridge.hpp'])
     symbols=run(['nm','-C',binary('hl')])
     assert all(name not in symbols for name in ['hl::mixture(', 'hl::ridge(', 'hl::Radial::','hl::probeCenters('])

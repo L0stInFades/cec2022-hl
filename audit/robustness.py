@@ -1,6 +1,6 @@
 """Secondary diagnostics. Keep each of the 24 strata and resample paired cases."""
 import csv, random, sys, statistics
-sys.argv.append('--v7')
+if '--v8' not in sys.argv:sys.argv.append('--v7')
 import score as s
 
 def rounded(row):

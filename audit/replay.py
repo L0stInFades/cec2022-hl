@@ -6,13 +6,14 @@ import argparse, csv, hashlib, os, subprocess, sys
 sys.path.insert(0,'scripts')
 from run import seeds
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--directory',type=Path,default=Path('.'),help='clean build root for hl-v7-freeze')
+parser.add_argument('--directory',type=Path,default=Path('.'),help='clean build root for the matching solver freeze')
 parser.add_argument('--all',action='store_true')
 parser.add_argument('-j',type=int,default=4)
 parser.add_argument('--track',choices=['official','holdout'])
+parser.add_argument('--v8',action='store_true')
 args=parser.parse_args()
 root=args.directory.resolve()
-data=Path('results/v7')
+data=Path('results/v8' if args.v8 else 'results/v7')
 k=(data/'holdout.key').read_text().strip()
 env={a:b for a,b in os.environ.items() if a not in ('HL_TRACE','AUDIT_BENCH')}
 def replay(item):
