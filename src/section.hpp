@@ -56,15 +56,6 @@ struct Section {
         strength=exp(contrast(origin));
         return abs(strength/peak-1)<1e-6;
     }
-    bool confirm(){
-        sort(cuts.begin(),cuts.end(),[](const Cut& a,const Cut& b){return a.score>b.score;});
-        for(int j=0;j<min(10,int(cuts.size()));j++){
-            auto& c=cuts[j];
-            V p;
-            if(locate(c.center,c.axis,c.radius,p,c.change,c.slope))return true;
-        }
-        return false;
-    }
     bool find(int limit,bool wide=false){
         while(calls<limit){
             V u=unit(gauss());
@@ -166,15 +157,16 @@ Point survey(V u,V v){
     }
     return p;
 }
-void searchSection(int budget){
-    Section check;
-    if(!check.confirm() && discontinuity<8)return;
+bool sectionPasses(int budget,bool quick){
     for(int round=0;round<4 && calls<.65*budget;round++){
         Section sec;
-        if(!sec.find(calls+3400) && !sec.find(calls+8000,true))return;
+        if(!sec.find(calls+(quick && !round ? 420:3500))){
+            if(quick && !round)return false;
+            if(!sec.find(calls+8500,true))return false;
+        }
         auto grads=sec.directions(sec.origin);
         sort(grads.begin(),grads.end(),[](V x,V y){return x.norm2()>y.norm2();});
-        if(grads.empty() || grads[0].norm()*sqrt(n)<.085) return;
+        if(grads.empty() || grads[0].norm()*sqrt(n)<.085)return true;
         for(int j=0;j<min(3,int(grads.size())) && calls<.7*budget;j++){
             Point prev=best;
             Point p=survey(unit(grads[j]),sec.normal);
@@ -185,6 +177,19 @@ void searchSection(int budget){
             else if(j==0 || p.f<prev.f+.05*abs(prev.f))p=balance(p);
             if(trace)fprintf(stderr,"settled %d %.15g\n",calls,p.f);
         }
-        if(grads[0].norm()*sqrt(n)<.12)return;
+        if(grads[0].norm()*sqrt(n)<.12)return true;
     }
+    return true;
+}
+
+// Use a separate random stream without perturbing the fallback search.
+bool searchSection(int budget,bool quick){
+    auto state=rng;
+    auto dist=normal;
+    rng.seed(state() ^ (quick ? 0x623b61daU : 0x5fda10a2U));
+    normal.reset();
+    bool checked=sectionPasses(budget,quick);
+    rng=state;
+    normal=dist;
+    return checked;
 }
