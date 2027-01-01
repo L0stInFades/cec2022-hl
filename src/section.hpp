@@ -166,7 +166,10 @@ bool sectionPasses(int budget,bool quick){
         }
         auto grads=sec.directions(sec.origin);
         sort(grads.begin(),grads.end(),[](V x,V y){return x.norm2()>y.norm2();});
-        if(grads.empty() || grads[0].norm()*sqrt(n)<.085)return true;
+        if(grads.empty())return true;
+        // A section far from the origin can miss a low-amplitude mode.
+        // Give the independent late probe a chance on a different section.
+        if(grads[0].norm()*sqrt(n)<.085)return !quick;
         for(int j=0;j<min(3,int(grads.size())) && calls<.7*budget;j++){
             Point prev=best;
             Point p=survey(unit(grads[j]),sec.normal);
@@ -177,7 +180,8 @@ bool sectionPasses(int budget,bool quick){
             else if(j==0 || p.f<prev.f+.05*abs(prev.f))p=balance(p);
             if(trace)fprintf(stderr,"settled %d %.15g\n",calls,p.f);
         }
-        if(grads[0].norm()*sqrt(n)<.12)return true;
+        if(quick)return false;
+        if(grads[0].norm()*sqrt(n)<.12 && round>0)return true;
     }
     return true;
 }
@@ -186,7 +190,7 @@ bool sectionPasses(int budget,bool quick){
 bool searchSection(int budget,bool quick){
     auto state=rng;
     auto dist=normal;
-    rng.seed(state() ^ (quick ? 0x623b61daU : 0x5fda10a2U));
+    rng.seed(rng() ^ (quick ? 0x623b61daU : 0x5fda10a2U));
     normal.reset();
     bool checked=sectionPasses(budget,quick);
     rng=state;
