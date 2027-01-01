@@ -171,6 +171,7 @@ Point isotropic(Point p,double sigma,int gens){
 #include "group.hpp"
 #include "refine.hpp"
 #include "rough.hpp"
+#include "balance.hpp"
 #include "section.hpp"
 #include "explore.hpp"
 

@@ -158,6 +158,7 @@ void searchSection(int budget){
         if(trace)fprintf(stderr,"survey %d %d %.9g %.12g\n",j,calls,grads[j].norm(),p.f);
         p=min(p,refine(p,8*n));
         if(trace)fprintf(stderr,"descend %d %.12g\n",calls,p.f);
+        if(j==0 || p.f<best.f+1e-3)p=balance(p);
         for(double h:{1.,.1,.001,1e-6,1e-10})p=simplex(p,full,h,1e-15);
         if(trace)fprintf(stderr,"settled %d %.15g\n",calls,p.f);
     }
