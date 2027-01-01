@@ -4,9 +4,9 @@ struct Section {
     V origin,normal;
     Mat basis;
     double strength=0;
-    bool locate(V x,V dir,double radius,V& answer,double minGap){
+    bool locate(V x,V dir,double radius,V& answer,double minGap,double drift=0){
         double l=-radius,r=radius;
-        auto f=[&](double t){return query(x+t*dir).f;};
+        auto f=[&](double t){return query(x+t*dir).f-drift*t;};
         double a=f(l),b=f(r);
         for(int i=0;i<52;i++){
             double t=.5*(l+r);
@@ -64,15 +64,20 @@ struct Section {
             vector<double> line;
             vector<pair<double,int>> peaks;
             for(int j=-84;j<=84;j++)line.push_back(query(x+u*(h*j)).f);
-            for(int i=1;i<167;i++){
-                double jump=abs(line[i+1]-line[i]);
-                double sides=abs(line[i]-line[i-1])+abs(line[i+2]-line[i+1]);
-                if(jump>2*sides+.1)peaks.emplace_back(jump/(sides+.02),i);
+            auto d4=[&](int j){
+                return line[j-2]-4*line[j-1]+6*line[j]-4*line[j+1]+line[j+2];
+            };
+            for(int i=4;i<163;i++){
+                double a=d4(i),b=d4(i+1);
+                double sides=abs(d4(i-2))+abs(d4(i+3));
+                if(a*b<0 && abs(a+b)<.25*abs(a-b) && abs(a-b)>4*sides+.06)
+                    peaks.emplace_back(abs(a-b)/(sides+.03),i);
             }
             sort(peaks.rbegin(),peaks.rend());
             for(auto [score,i]:peaks){
                 V p;
-                if(!locate(x+u*(h*(i-83.5)),u,h*.5,p,.35*abs(line[i+1]-line[i])))continue;
+                double drift=(line[i]-line[i-1]+line[i+2]-line[i+1])/(2*h);
+                if(!locate(x+u*(h*(i-83.5)),u,h*.5,p,abs(d4(i)-d4(i+1))*.05,drift))continue;
                 if(orient(p,u,strength)){
                     if(trace)fprintf(stderr,"plane %d %.7g %.6g\n",calls,origin.norm(),strength);
                     return true;
@@ -120,11 +125,13 @@ struct Section {
         for(int j=1;j<n-2;j++)if(ev.val[j+1]-ev.val[j]<ev.val[k+1]-ev.val[k])k=j;
         double base=(ev.val[k]+ev.val[k+1])*.5;
         if(trace){fprintf(stderr,"curv %.5g:",base);for(int i=0;i<n-1;i++)fprintf(stderr," %.4g",ev.val[i]-base);fprintf(stderr,"\n");}
+        // A nearly isotropic subspace is needed for the control axis.
+        if(base>=0 || ev.val[k+1]-ev.val[k]>1e-5*abs(base))return {};
         vector<V> rays;
         V q=basis.lift(ev.q[k]);
         for(int j=0;j<n-1;j++){
             double e=ev.val[j]-base;
-            if(abs(e)<max(2e-12,3*(ev.val[k+1]-ev.val[k])))continue;
+            if(abs(e)<max(4e-12,8*(ev.val[k+1]-ev.val[k])))continue;
             V u=basis.lift(ev.q[j]);
             V grad=skew(x,u,q,2.5)/e;
             if(trace)fprintf(stderr,"anisotropy %d %.7g %.7g %.7g\n",j,e,grad.norm(),dot(grad,u));
@@ -138,28 +145,29 @@ struct Section {
 // Actual function values decide which neighborhoods to improve.
 Point survey(V u,V v){
     Point p;
-    for(double t=0;t<=80*sqrt(n);t+=6.0){
-        for(int j=-25;j<=25;j++){
-            V x=t*u+6.*j*v;
+    for(double t=0;t<=100*sqrt(n);t+=7.){
+        for(int j=-23;j<=23;j++){
+            V x=t*u+7.*j*v;
             if(x.inf()<99.8)p=min(p,query(x));
         }
     }
     return p;
 }
 void searchSection(int budget){
-    Section sec;
-    if(!sec.find(calls+4200))return;
-    auto grads=sec.directions(sec.origin);
-    sort(grads.begin(),grads.end(),[](V x,V y){return x.norm2()>y.norm2();});
-    Frame full;
-    for(int j=0;j<n;j++)full.push_back(axis(j));
-    for(int j=0;j<min(3,int(grads.size())) && calls<.8*budget;j++){
-        Point p=survey(unit(grads[j]),sec.normal);
-        if(trace)fprintf(stderr,"survey %d %d %.9g %.12g\n",j,calls,grads[j].norm(),p.f);
-        p=min(p,refine(p,8*n));
-        if(trace)fprintf(stderr,"descend %d %.12g\n",calls,p.f);
-        if(j==0 || p.f<best.f+1e-3)p=balance(p);
-        for(double h:{1.,.1,.001,1e-6,1e-10})p=simplex(p,full,h,1e-15);
-        if(trace)fprintf(stderr,"settled %d %.15g\n",calls,p.f);
+    for(int round=0;round<3 && calls<.65*budget;round++){
+        Section sec;
+        if(!sec.find(calls+3500))return;
+        auto grads=sec.directions(sec.origin);
+        sort(grads.begin(),grads.end(),[](V x,V y){return x.norm2()>y.norm2();});
+        if(grads.empty() || grads[0].norm()*sqrt(n)<.12) return;
+        for(int j=0;j<min(3,int(grads.size())) && calls<.7*budget;j++){
+            Point p=survey(unit(grads[j]),sec.normal);
+            if(trace)fprintf(stderr,"survey %d %d %.9g %.12g\n",j,calls,grads[j].norm(),p.f);
+            p=min(p,refine(p,8*n));
+            if(trace)fprintf(stderr,"descend %d %.12g\n",calls,p.f);
+            if(j==0 || p.f<best.f+1e-3)p=balance(p);
+            if(trace)fprintf(stderr,"settled %d %.15g\n",calls,p.f);
+        }
+        if(grads[0].norm()*sqrt(n)<.19)return;
     }
 }

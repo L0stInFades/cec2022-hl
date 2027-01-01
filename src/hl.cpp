@@ -221,6 +221,13 @@ void optimize(int budget){
         refine(best,6*n);
         precise(best);
     }
+    if(band>=.00015 && calls<budget*.5){
+        auto state=rng;
+        auto dist=normal;
+        searchSection(budget);
+        rng=state;
+        normal=dist;
+    }
     if(band>=.00015){
         Point z=sweep(center,Mat::I(),.55,4);
         polish(z,2*n);
@@ -229,7 +236,6 @@ void optimize(int budget){
         Point q=isotropic(best,18,220);
         refine(q,n);
     }
-    if(band>=.00015) searchSection(budget);
     explore(center,init,budget);
 }
 }

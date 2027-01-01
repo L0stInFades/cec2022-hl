@@ -13,7 +13,8 @@ Point balance(Point p){
     Point top=p;
     V ones;
     for(int j=0;j<n;j++)ones[j]=1/sqrt(n);
-    for(double h=2;h>2e-12;h*=.61){
+    double h=2;
+    for(int step=0;step<55 && h>2e-12;step++){
         if(h>1e-7){
             double r=min(2e-7,h*.01);
             V g=gradient(query(p.x+r*normal),r*.009)-gradient(query(p.x-r*normal),r*.009);
@@ -35,6 +36,7 @@ Point balance(Point p){
         p=brent(query(p.x+move),normal,-2*h,2*h,0,2e-16);
         top=min(p,top);
         if(trace)fprintf(stderr,"balance %.3g %.4g %.4g %.15g %.15g\n",h,linear/n/h,move.norm(),p.f,top.f);
+        h*=move.norm()>.5*h ? .98 : move.norm()>.15*h ? .60 : .36;
     }
     return top;
 }
