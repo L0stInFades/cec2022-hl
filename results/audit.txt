@@ -1,0 +1,10 @@
+official_exact_matches 2472
+official_anchors 24
+dense_runs 720
+matrices_including_unused 2880
+max_abs_QtQ_error 3.8434967014611132e-16
+min_abs_Q_entry 3.2281399531591566e-07
+max_abs_shift 79.999703362021407
+max_anchor_error 0
+active_axes_F1_F8 7200
+max_F3_reconstruction_error 5.6621374255882984e-14
