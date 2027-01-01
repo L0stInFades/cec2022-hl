@@ -30,7 +30,9 @@ Point stiff(Point local,int m){
     for(int a=0;a<m;a++) for(int b=a+1;b<=m;b++)
         if(abs(e.val[a]-e.val[b-1])<3e-8 && b-a>r-l){l=a;r=b;}
     if(r-l<2) return sweep(p,e.q,2,3,m);
-    Mat H=accurate(query(box(p.x+B.lift(B.apply(gauss()))*2,99)),.08,e.q,m);
+    V dz=gauss();
+    for(int j=m;j<n;j++) dz[j]=0;
+    Mat H=accurate(query(box(p.x+B.lift(dz)*1.8,99)),.08,e.q,m);
     int radial=-1;
     double power=0;
     for(int i=0;i<m;i++) if(i<l || i>=r){
@@ -48,39 +50,39 @@ Point stiff(Point local,int m){
     for(int j=l;j<r;j++) v+=e.q[j]*dot(g,e.q[j]);
     if(v.norm()<1e-10) return result;
     v=unit(v);
-    V w;
-    for(int j=l;j<r;j++){
-        V tmp=e.q[j]-v*dot(e.q[j],v);
-        if(tmp.norm()>w.norm()) w=tmp;
+    // Minimize the lower envelope of parallel chords. A sharp crease
+    // makes the inner optimum much easier to localize than a 2D minimum.
+    for(int i=0;i<3;i++){
+        double angle=i*1.0472;
+        V a=u*cos(angle)-v*sin(angle),b=u*sin(angle)+v*cos(angle);
+        Point pivot=result;
+        auto envelope=[&](double t){
+            V x=pivot.x+t*b;
+            if(x.inf()>100) return Point{};
+            double lo=-min(130.,ray(x,-1*a)),hi=min(130.,ray(x,a));
+            Point mid=query(x);
+            int k=clamp(int((hi-lo)/6),2,50);
+            double step=(hi-lo)/k;
+            double at=0;
+            for(int j=0;j<=k;j++){
+                double h=lo+step*j;
+                Point q=query(x+a*h);
+                if(q<mid){mid=q;at=h;}
+            }
+            return brent(mid,a,max(lo,at-step),min(hi,at+step),at,2e-15);
+        };
+        double at=0,step=5;
+        for(int j=-18;j<=18;j++){
+            Point q=envelope(j*step);
+            if(q<result){result=q;at=j*step;}
+        }
+        for(int j=0;j<35;j++){
+            Point left=envelope(at-step*.5),right=envelope(at+step*.5);
+            if(left<result && left<right){result=left;at-=step*.5;}
+            else if(right<result){result=right;at+=step*.5;}
+            step*=.62;
+        }
+        if(trace) fprintf(stderr,"valley %.15g\n",result.f);
     }
-    w=unit(w);
-    auto slope=[&](Point a,V b){
-        auto d=[&](double h){return (query(a.x+h*b).f-query(a.x-h*b).f)/(2*h);};
-        return (4*d(.015)-d(.03))/3;
-    };
-    auto curvature=[&](Point a){
-        auto diff=[&](double h){return ((query(a.x+h*w).f-a.f)+(query(a.x-h*w).f-a.f))/(h*h);};
-        return (4*diff(.16)-diff(.32))/3;
-    };
-    auto grad=[&](Point a){return u*slope(a,u)+v*slope(a,v);};
-    V g0=grad(p);
-    double c0=curvature(p);
-    for(double h:{-12.,12.,-5.,5.}){
-        Point t=query(p.x+u*copysign(min(abs(h),.8*ray(p.x,u*copysign(1.,h))),h));
-        double c1=curvature(t);
-        if(abs(c1-c0)<1e-10) continue;
-        V off=(g0-grad(t)+c1*(t.x-p.x))/(c1-c0);
-        V downhill=-1*unit(g0+c0*off);
-        if(off.norm()>300) continue;
-        V x=result.x+off;
-        if(x.inf()>=99.99) continue;
-        double lim=min(280.,ray(x,downhill));
-        Point q=brent(query(x),downhill,0,lim,0,2e-14);
-        if(trace)fprintf(stderr,"model %.6g %.6g %.6g %.6g %.14g\n",c0,c1,off.norm(),(q.x-x).norm(),q.f);
-        result=min(result,q);
-    }
-    for(int j=0;j<m;j++) if((j<l || j>=r) && j!=radial)
-        result=scan(result,e.q[j],1.5,3);
-    result=flatten(result,high,m);
     return result;
 }
