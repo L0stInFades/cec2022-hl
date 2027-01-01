@@ -162,6 +162,8 @@ Point isotropic(Point p,double sigma,int gens){
 }
 
 #include "sphere.hpp"
+#include "group.hpp"
+#include "rough.hpp"
 
 void optimize(int budget){
     vector<Point> init(2*n);
@@ -172,6 +174,7 @@ void optimize(int budget){
     logstage("initialize");
     Point local=polish(center,12*n);
     logstage("local");
+    if(rough(center)) blocks(local,budget);
     Eig e(accurate(center,.025));
     if(trace){for(int i=0;i<n;i++) fprintf(stderr," %.5g",e.val[i]);fprintf(stderr,"\n");}
     int m=n;
