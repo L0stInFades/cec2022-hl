@@ -11,7 +11,10 @@ assert hashes['hl']==signatures(Path('results/v8/binaries.sha256'))['hl']
 assert hashes['hl']!=hashes['resurvey']
 assert all(p.read_text().strip()!=secret for p in Path('results').rglob('holdout.key') if p.parent!=data)
 cases={k:load(data/(k+'.csv'),k,h,n=1000,secret=secret) for k,h in hashes.items()}
+# The later experiment deliberately replays three misses in old_regression.csv.
+# Its actual fresh IDs must still be disjoint from this experiment.
 old={int(r['instance']) for path in Path('results').rglob('*.csv') if data not in path.parents
+     and path!=Path('results/offset/old_regression.csv')
      for r in read(path) if r.get('instance','0')!='0'}
 new={r[2] for r in cases['hl'].values()}
 assert len(new)==2000 and 0 not in new and not new&old

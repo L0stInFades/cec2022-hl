@@ -29,7 +29,7 @@ if __name__=='__main__':
     args=p.parse_args()
     if args.solver=='resurvey':
         exe=Path('build/resurvey').resolve()
-        signature=hashlib.sha256(exe.read_bytes()).hexdigest()
+        signature=(Path('results/resurvey/binaries.sha256').read_text().splitlines()[1].split()[0])
     assert hashlib.sha256(exe.read_bytes()).hexdigest()==signature
     with args.output.open('x',newline='') as out,ThreadPoolExecutor(args.j) as pool:
         rows=list(pool.map(run,range(1,101)))

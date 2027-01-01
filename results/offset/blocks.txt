@@ -1,0 +1,9 @@
+dense_runs 9060
+matrices_including_unused 90600
+max_abs_QtQ_error 5.3440325081810514e-16
+min_abs_Q_entry 2.6866816600455091e-08
+max_abs_shift 79.999997096215196
+max_anchor_error 0
+active_axes_F1_F8 0
+max_F3_reconstruction_error 0
+nonidentity_component_values_before_scaling 54360

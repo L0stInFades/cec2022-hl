@@ -20,13 +20,13 @@ def read(path):
 def signatures(path):
     return {Path(fname).name:h for h,fname in (line.split() for line in path.read_text().splitlines())}
 
-def load(path,solver,sha,track='holdout',n=30,secret=key,whole_suite=False):
+def load(path,solver,sha,track='holdout',n=30,secret=key,whole_suite=False,dims=DIMS):
     cases={}
     for row in read(path):
         if whole_suite and row['f']!='12':continue
         d,f,i,seed,inst,cap,fe,first=(int(row[k]) for k in 'd f run seed instance budget fe firstbest'.split())
         assert (row['solver'],row['binary'],row['track'])==(solver,sha,track),path
-        assert d in DIMS and f==12 and 1<=i<=n and (d,i) not in cases
+        assert d in dims and f==12 and 1<=i<=n and (d,i) not in cases
         assert (seed,inst)==seeds(d,12,i,track,secret)
         assert 1<=first<=fe<=cap==BUDGET[d]
         err=float(row['error'])
@@ -36,7 +36,7 @@ def load(path,solver,sha,track='holdout',n=30,secret=key,whole_suite=False):
         assert all(map(math.isfinite,checkpoints))
         assert checkpoints==sorted(checkpoints,reverse=True) and checkpoints[-1]==max(err,EPS)
         cases[d,i]=(err,fe,inst,seed)
-    assert len(cases)==2*n,path
+    assert len(cases)==len(dims)*n,path
     return cases
 
 def interval(h,n):

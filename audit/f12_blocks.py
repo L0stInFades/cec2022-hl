@@ -1,14 +1,19 @@
 """Audit all six active F12 transformations before scaling or component bias."""
 from pathlib import Path
-import csv
+import csv, sys
 import subprocess as sp
 import tempfile
 base=Path('results/v8')
 rows=[]
-for file in [base/'hl_holdout.csv',base/'hl_extra.csv',Path('results/resurvey/hl.csv')]:
+files=[base/'hl_holdout.csv',base/'hl_extra.csv',Path('results/resurvey/hl.csv')]
+expected=3060
+if '--all' in sys.argv:
+    files.extend(Path('results/offset',f'hl_{d}.csv') for d in (10,20))
+    expected+=6000
+for file in files:
     with file.open() as stream:
         rows.extend((int(r['d']),int(r['instance'])) for r in csv.DictReader(stream) if r['f']=='12')
-assert len(rows)==len({r[1] for r in rows})==3060
+assert len(rows)==len({r[1] for r in rows})==expected
 src=Path('build/cec.inc').read_text()
 body=src.split('void cf07 (double *x',1)[1].split('cf_cal(x, f,',1)[0]
 assert body.count('&Os[i*nx],&Mr[i*nx*nx],1,r_flag);')==6
@@ -16,7 +21,7 @@ assert 'cf07(&x[i*nx],&f[i],nx,OShift,M,1);' in src
 code=Path('audit/geometry.cpp').read_text()
 needle='        instances++;'
 assert code.count(needle)==1 and code.count('instances==720')==1
-code=code.replace('instances==720','instances==3060').replace(needle,needle+'''
+code=code.replace('instances==720',f'instances=={expected}').replace(needle,needle+'''
         check(f==12);
         decltype(&hgbat_func) components[6]={hgbat_func,rastrigin_func,schwefel_func,
                                             bent_cigar_func,ellips_func,escaffer6_func};
