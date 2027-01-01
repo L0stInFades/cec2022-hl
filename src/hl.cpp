@@ -139,6 +139,8 @@ Point sweep(Point p,const Mat& basis,double step,int keep,int m=n){
     return p;
 }
 
+#include "symmetry.hpp"
+
 // Isotropic rank-based evolution strategy. No fixed coordinate crossover.
 Point isotropic(Point p,double sigma,int gens){
     int lambda=6*n,mu=lambda/4;
@@ -156,6 +158,10 @@ Point isotropic(Point p,double sigma,int gens){
         sigma=min(40.,sigma*exp(clamp(.24*(ratio-1.08),-.20,.20)));
         mean=next;
         p=min(p,query(mean));
+        if(gens>100 && (g==70 || g==155 || g==280 || g==450)){
+            if(trace)fprintf(stderr,"scale %d %.5g %.12g\n",calls,sigma,p.f);
+            if(sigma<.5) p=min(p,symmetry(query(mean),5.));
+        }
         if(sigma<1e-11) break;
     }
     return p;
@@ -212,7 +218,11 @@ void optimize(int budget){
         refine(best,6*n);
         precise(best);
     }
-    if(band>=.00015) mixture(budget);
+    if(band>=.001){
+        Point q=isotropic(best,18,130);
+        refine(q,n);
+    }
+    if(band>=.00015 && band<.05) mixture(budget);
     explore(center,init,budget);
 }
 }
