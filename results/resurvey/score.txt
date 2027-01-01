@@ -1,0 +1,11 @@
+Unique landscapes 2000 overlap with earlier instances 0
+hl 10 997 / 1000 median hit FE 8918 total FE 11355219
+hl 20 1000 / 1000 median hit FE 20751.0 total FE 25042108
+resurvey 10 998 / 1000 median hit FE 8918.5 total FE 11216132
+resurvey 20 1000 / 1000 median hit FE 20751.0 total FE 25042108
+At least one miss (10, 285) v8 (211.4858377001583, 200000) resurvey (211.48583770017967, 200000)
+At least one miss (10, 191) v8 (264.5847282401196, 200000) resurvey (264.5847282401196, 200000)
+At least one miss (10, 599) v8 (223.20854035895172, 200000) resurvey (1.6189005691558123e-09, 71245)
+Paired ('resurvey', 'hl', 10, 2, 997, 1, 0.5005, 1, 0, 997, 2)
+Paired ('resurvey', 'hl', 20, 0, 1000, 0, 0.5, 0, 0, 1000, 0)
+Diagnostic case 59 only, baseline and follow-up hits 62 100

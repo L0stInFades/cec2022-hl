@@ -1,0 +1,3 @@
+Exact query matches 36258240 in 2000 runs
+resurvey 10 998 hits, median and max coordinate error 6.006246888734523e-11 2.0495676267273666e-09
+resurvey 20 1000 hits, median and max coordinate error 4.3499426283233333e-11 9.67624202985462e-10

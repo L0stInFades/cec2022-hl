@@ -1,0 +1,3 @@
+method,opponent,d,wins,ties,losses,score_rate,new_only,old_only,both,neither
+resurvey,hl,10,2,997,1,0.5005,1,0,997,2
+resurvey,hl,20,0,1000,0,0.5,0,0,1000,0
