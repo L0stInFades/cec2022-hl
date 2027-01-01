@@ -7,10 +7,11 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 sys.path.insert(0,'scripts')
 from run import seeds
 
-root=Path('results')
+version='v7' if '--v7' in sys.argv else 'v6'
+root=Path('results')/(version if version!='v6' else '')
 tasks=list(itertools.product((10,20),range(1,13)))
 champ='EA4eigN100_10'
-candidate='HL-v6'
+candidate='HL-'+version
 N=30
 key=(root/'holdout.key').read_text().strip()
 signatures={Path(line.split()[1]).name:line.split()[0] for line in (root/'binaries.sha256').read_text().splitlines()}
@@ -152,17 +153,17 @@ def summarize(track,h,i):
     return rows
 
 def package(h):
-    with ZipFile(root/'HLv6_CEC22.zip','w') as z:
+    with ZipFile(root/f'HL{version}_CEC22.zip','w') as z:
         for d,f in tasks:
             out=[]
             for k in range(17):
                 row=[(r[2][k] if k<16 else r[1]) for r in h[d,f]]
                 out.append(' '.join(format(x,'.17g') for x in row)+'\n')
-            z.writestr(ZipInfo(f'HLv6_{f}_{d}.txt'),''.join(out),compress_type=ZIP_DEFLATED)
-    with ZipFile(root/'HLv6_CEC22.zip') as z:
+            z.writestr(ZipInfo(f'HL{version}_{f}_{d}.txt'),''.join(out),compress_type=ZIP_DEFLATED)
+    with ZipFile(root/f'HL{version}_CEC22.zip') as z:
         assert len(z.namelist())==24
         for d,f in tasks:
-            mat=[list(map(float,x.split())) for x in z.read(f'HLv6_{f}_{d}.txt').splitlines()]
+            mat=[list(map(float,x.split())) for x in z.read(f'HL{version}_{f}_{d}.txt').splitlines()]
             assert len(mat)==17 and all(len(r)==30 for r in mat)
             assert list(zip(*mat))==[tuple(v[2]+[v[1]]) for v in h[d,f]]
 
