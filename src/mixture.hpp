@@ -2,12 +2,14 @@
 // Recover samples of the weight up to a common, unknown factor by taking
 // one-sided limits. No access to component values, centers or rotations.
 struct Observation {V x; double logamp;};
-vector<Observation> measure(int want,int limit){
+vector<Observation> measure(int want,int limit,const V* focus=nullptr){
     vector<Observation> data;
     int begin=calls;
     while(calls<limit && (int)data.size()<want){
         V base=uniform()*(.2+.78*unif()),u=unit(gauss());
+        if(focus) base=box(*focus+gauss()*(5.+13*unif()),94);
         double lo=-ray(base,-1*u),hi=ray(base,u);
+        if(focus){lo=max(lo,-65.);hi=min(hi,65.);}
         int steps=int(ceil((hi-lo)/1.4));
         double step=(hi-lo)/steps;
         vector<double> y(steps+1);
@@ -237,6 +239,7 @@ void mixture(int budget){
         if(loss<1e-5) break;
     }
     Radial coarse=good;
+    vector<pair<double,Radial>> hypotheses;
     // Fit the broad terms on inliers. Where a narrow basin contributes,
     // the measured jump is smaller than predicted by the coarse model.
     for(int rep=0;rep<12;rep++){
@@ -254,11 +257,32 @@ void mixture(int budget){
             model.center[5]=residual_center(model,data,top);
             model.alpha[5]=12.5;model.size=6;
             double loss=model.fit(data,30);
+            hypotheses.emplace_back(loss,model);
             if(trace)fprintf(stderr,"fine-fit %.8g %.7g\n",loss,model.gain);
             if(loss<bestloss){bestloss=loss;good=model;}
             if(loss<1e-10)break;
         }
         if(bestloss<1e-10)break;
+    }
+    // Re-measure around an uncertain narrow term. A small residual far
+    // from its support can still correspond to a poorly located basin.
+    sort(hypotheses.begin(),hypotheses.end(),[](auto& a,auto& b){return a.first<b.first;});
+    vector<V> visited;
+    for(auto& [loss,model]:hypotheses){
+        if(bestloss<5e-13 || (int)visited.size()>=3 || calls>.81*budget) break;
+        V focus=50*model.center[5];
+        if(any_of(visited.begin(),visited.end(),[&](V v){return (v-focus).norm()<20;}))continue;
+        visited.push_back(focus);
+        auto local=measure(6*n,min(calls+1600*n,int(.87*budget)),&focus);
+        if((int)local.size()<=n) continue;
+        data.insert(data.end(),local.begin(),local.end());
+        bestloss=good.fit(data,35);
+        for(int r=0;r<min(5,int(hypotheses.size())) && bestloss>5e-13;r++){
+            auto trial=hypotheses[r].second;
+            double e=trial.fit(data,35);
+            if(e<bestloss){bestloss=e;good=trial;}
+        }
+        if(trace)fprintf(stderr,"focused %.6g\n",bestloss);
     }
     probeCenters(good,bestloss);
     if(preverr<.02)probeCenters(alt,preverr);

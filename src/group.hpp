@@ -80,8 +80,6 @@ Point periodic(Point p,const Frame& a,double radius=1){
     }
     Point r=base;
     for(V d:shifts){
-        double len=dot(d,d);
-        (void)len;
         for(int sign:{-1,1}){
             double lim=min(200.,ray(r.x,d*sign));
             Point b=r;

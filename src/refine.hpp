@@ -39,8 +39,9 @@ Point precise(Point p){
     for(int it=0;it<3;it++){
         V g=gradient(p,1e-4);
         Mat H=hessian(p,.01);
+        V base=p.x;
         for(int j=0;j<n;j++) if(abs(p.x[j])>99.999 && g[j]*p.x[j]<0){
-            p.x[j]=copysign(100.,p.x[j]);
+            base[j]=copysign(100.,p.x[j]);
             for(int i=0;i<n;i++) H[i][j]=H[j][i]=0;
             H[j][j]=1;g[j]=0;
         }
@@ -49,7 +50,7 @@ Point precise(Point p){
         for(int j=0;j<n;j++) z[j]/=max(e.val[j],1e-7);
         V d=e.q.lift(z);
         if(d.norm()>10) break;
-        Point q=query(p.x-d);
+        Point q=query(base-d);
         if(q.f>=p.f) break;
         p=q;
     }
