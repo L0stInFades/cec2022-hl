@@ -165,6 +165,7 @@ void probeCenters(const Radial& model,double err){
     for(Point p:ps){
         if(trace) fprintf(stderr,"probe %.11g loss %.4g\n",p.f,err);
         if(err<1e-6 && p.f<=best.f){
+            if(err<1e-8)p=ridge(p);
             Frame full;
             for(int j=0;j<n;j++)full.push_back(axis(j));
             for(double h:{.001,1e-6,1e-9,1e-12})p=simplex(p,full,h,1e-15);
