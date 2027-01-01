@@ -50,16 +50,24 @@ bool rough(Point p){
 }
 // Simultaneous subspaces: the eigenvectors of one random linear
 // combination are grouped by coupling under independent probes.
-vector<Frame> partition(Point p,Mat B,int m){
+vector<Frame> partition(Point p,Mat B,int m,Frame& weak,int pass=0){
     constexpr int count=4;
     Mat h[count],mix;
     for(int r=0;r<count;r++){
-        h[r]=accurate(query(box(p.x+gauss()*(1+r),95)),.015,B,m);
+        double span=(1+r)*(pass?.4:1.);
+        h[r]=accurate(query(box(p.x+gauss()*span,95)),pass?.006:.015,B,m);
         double w=0;
         for(int j=0;j<m;j++) w+=h[r][j].norm2();
         for(int j=0;j<m;j++) mix[j]+=h[r][j]/sqrt(w+1e-20);
     }
     Eig e(mix,m);
+    // Once the basis is almost block diagonal, mixed differences have
+    // much smaller truncation error. Re-estimate in this new frame.
+    if(pass==0){
+        Mat next=B;
+        for(int i=0;i<m;i++)next[i]=B.lift(e.q[i]);
+        return partition(p,next,m,weak,1);
+    }
     Mat power;
     for(auto& x:h) for(int i=0;i<m;i++){
         V y=x.apply(e.q[i]);
@@ -78,6 +86,7 @@ vector<Frame> partition(Point p,Mat B,int m){
     for(int i=0;i<m;i++) if(id[i]==i){
         Frame group;
         for(int j=0;j<m;j++) if(id[j]==i) group.push_back(B.lift(e.q[j]));
+        if(power[i][i]<.06 && group.size()<=4)weak=group;
         a.push_back(group);
     }
     a.push_back(Frame(B.a+m,B.a+n));
@@ -88,9 +97,10 @@ void blocks(Point p,int budget){
     int k=rough_space(p,B);
     if(!k) return;
     rotate(B.a,B.a+k,B.a+n);
-    auto groups=partition(p,B,n-k);
+    Frame weak;
+    auto groups=partition(p,B,n-k,weak);
     if(trace){
-        fprintf(stderr,"groups:");
+        fprintf(stderr,"weak %zu groups:",weak.size());
         for(auto& g:groups) fprintf(stderr," %zu",g.size());
         fprintf(stderr,"\n");
     }
@@ -105,6 +115,9 @@ void blocks(Point p,int budget){
             p=simplex(p,g,.02,1e-12);
             if(trace) fprintf(stderr,"%d  g%zu  %.12g   delta %.8g\n",calls,g.size(),p.f,p.f-q.f);
         }
+        if((rep==1 || rep==3) && weak.size()==2)
+            p=valley(p,weak[0],weak[1],2);
+        if(rep>=1)for(auto& g:groups) p=simplex(p,g,1e-4,1e-13);
         logstage("blocks");
     }
 }
